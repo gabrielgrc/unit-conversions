@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Unit conversions</title>
+  <clipPath id="c"><rect width="32" height="32" rx="7"/></clipPath>
+  <g clip-path="url(#c)">
+    <!-- US side and metric side, divided by a ruler -->
+    <path fill="#ff7a59" d="M0 0h32L0 32z"/>
+    <path fill="#12355b" d="M32 0v32H0z"/>
+    <g transform="rotate(-45 16 16)">
+      <path fill="#fdfdfa" d="M-10 9h52v14h-52z"/>
+      <path fill="#17181c" d="M1.75 9h2.5v5h-2.5zM8.25 9h2.5v5h-2.5zM21.25 9h2.5v5h-2.5zM27.75 9h2.5v5h-2.5z"/>
+      <path fill="#e0102f" d="M14.25 9h3.5v9h-3.5z"/>
+    </g>
+  </g>
+</svg>
