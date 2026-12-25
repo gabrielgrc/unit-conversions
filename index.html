@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unit conversions</title>
+<meta name="claude:search" content="A unit converter between US customary and metric units: Fahrenheit and Celsius, pounds and kilograms, plus length, area, volume, speed, pressure, force, energy, power and fuel economy. Type in either of two large numbers or drag a sliding double scale between two bold colour fields, like a slide rule. Heights can be entered as feet and inches together. Also shows every other unit, familiar reference values and the formula. Unit calculator, measurement converter.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@75..125,300..700&display=swap">
+<link rel="icon" href="images/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="images/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="hero">
+  <header class="pad">
+    <div class="bar"><h1>Unit conversions</h1>
+      <label class="round">Rounding <select id="round"><option value="auto">Auto</option><option value="0">Whole</option><option value="1">1 decimal</option><option value="2">2 decimals</option><option value="4">4 decimals</option><option value="8">8 decimals</option></select></label></div>
+    <nav id="nav" aria-label="What to convert"></nav>
+  </header>
+  <section class="half us pad" aria-label="US customary">
+    <div class="unit"><select id="unit-us" aria-label="US customary unit"></select><button id="sign" type="button" aria-label="Switch between plus and minus">+/−</button><button id="copy-us" type="button">Copy</button></div>
+    <div class="num"><input id="val-us" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0" aria-label="US customary value"></div>
+    <div class="num duo" id="duo" hidden><input id="val-ft" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0" aria-label="Feet"><label for="val-ft">ft</label><input id="val-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0" aria-label="Inches"><label for="val-in">in</label></div>
+  </section>
+  <div class="tape" id="tape" role="slider" tabindex="0" aria-label="Double scale, US units above and metric below" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg id="scale" aria-hidden="true"></svg><div class="glass"><i></i></div></div>
+  <section class="half me pad" aria-label="Metric">
+    <div class="num"><input id="val-me" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0" aria-label="Metric value"></div>
+    <div class="unit"><select id="unit-me" aria-label="Metric unit"></select><button id="copy-me" type="button">Copy</button></div>
+    <p id="note" role="status"></p>
+  </section>
+</main>
+
+<section class="pad"><div class="more">
+  <div><h2>In US units</h2><div id="list-us"></div></div>
+  <div><h2>In metric units</h2><div id="list-me"></div></div>
+  <div><h2>Familiar values</h2><div id="marks"></div></div>
+</div></section>
+<section class="how pad"><div id="how"></div><small id="exact"></small></section>
+
+<script>
+{
+// unit: [symbol, name, size in the quantity's base unit, optional 'inv' (base = size / value), optional 1 = feet and inches together]
+const Q=[
+{id:'temperature',n:'Temperature',c:['#ff7a59','#2a0a04','#12355b','#eaf4ff'],lin:1,v:72,
+ us:[['°F','degrees Fahrenheit']],me:[['°C','degrees Celsius'],['K','kelvins']],
+ m:[[-40,'Both scales meet'],[0,'Water freezes'],[21.11,'Warm room'],[37,'Human body, about'],[100,'Water boils at sea level'],[176.667,'Medium oven']]},
+{id:'weight',n:'Weight',c:['#f7a8b8','#3a0716','#7a1f3d','#ffecf1'],v:150,u:1,
+ us:[['oz','ounces',.028349523125],['lb','pounds',.45359237],['ton','short tons',907.18474],['gr','grains',.00006479891]],
+ me:[['kg','kilograms',1],['g','grams',.001],['mg','milligrams',1e-6],['t','tonnes',1000]],
+ m:[[.005,'US nickel'],[.145,'Baseball, about'],[3.785,'Gallon of water, about'],[20,'Olympic barbell'],[42.63768278,'US bag of cement'],[1500,'Family car, about']]},
+{id:'length',n:'Length',c:['#ffd037','#2a2000','#1d4e89','#eef6ff'],v:6,u:1,
+ us:[['in','inches',.0254],['ft','feet',.3048],['ft in','feet and inches',.3048,'',1],['yd','yards',.9144],['mi','miles',1609.344]],
+ me:[['m','meters',1],['cm','centimeters',.01],['mm','millimeters',.001],['km','kilometers',1000]],
+ m:[[.0856,'Bank card'],[.2794,'Letter paper, long side'],[2.032,'Standard US door'],[3.048,'Basketball hoop'],[91.44,'Football field'],[42195,'Marathon']]},
+{id:'area',n:'Area',c:['#b4d873','#14260a','#1e5b3c','#effbe9'],v:1200,u:1,
+ us:[['sq in','square inches',.00064516],['sq ft','square feet',.09290304],['sq yd','square yards',.83612736],['ac','acres',4046.8564224],['sq mi','square miles',2589988.110336]],
+ me:[['m²','square meters',1],['cm²','square centimeters',.0001],['ha','hectares',1e4],['km²','square kilometers',1e6]],
+ m:[[.06032246,'Letter paper'],[3.9225728,'King-size bed'],[260.87173632,'Tennis court'],[5351.215104,'Football field with end zones'],[3411500,'Central Park, about']]},
+{id:'volume',n:'Volume',c:['#86d9ea','#03272f','#0b5566','#e6fbff'],v:1,u:6,
+ us:[['tsp','teaspoons',.00492892159375],['tbsp','tablespoons',.01478676478125],['fl oz','fluid ounces',.0295735295625],['cup','cups',.2365882365],['pt','pints',.473176473],['qt','quarts',.946352946],['gal','gallons',3.785411784],['cu in','cubic inches',.016387064],['cu ft','cubic feet',28.316846592],['cu yd','cubic yards',764.554857984]],
+ me:[['L','liters',1],['mL','milliliters',.001],['cm³','cubic centimeters',.001],['m³','cubic meters',1000]],
+ m:[[.00492892159375,'Teaspoon'],[.35488235475,'US soda can'],[.75,'Wine bottle'],[3.785411784,'Jug of milk'],[158.987294928,'Barrel of oil'],[2.5e6,'Olympic pool, about']]},
+{id:'speed',n:'Speed',c:['#ff6d6f','#2b0003','#430f36','#ffe9f6'],v:60,
+ us:[['mph','miles per hour',.44704],['ft/s','feet per second',.3048]],
+ me:[['km/h','kilometers per hour',1/3.6],['m/s','meters per second',1]],
+ m:[[1.34112,'Walking, about'],[5.36448,'Easy cycling, about'],[29.0576,'US highway, 65 mph'],[250,'Airliner cruising, about'],[343,'Sound in air at 20 °C']]},
+{id:'pressure',n:'Pressure',c:['#c8b9f2','#1d0f3f','#3f2a7a','#f3eeff'],v:32,
+ us:[['psi','pounds per square inch',6894.757293168],['inHg','inches of mercury',3386.389],['psf','pounds per square foot',47.88025898034]],
+ me:[['kPa','kilopascals',1000],['bar','bars',1e5],['hPa','hectopascals',100],['Pa','pascals',1],['MPa','megapascals',1e6]],
+ m:[[101325,'Air at sea level'],[220632.23,'Car tire, about'],[620528.16,'Road bike tire, about'],[9e5,'Espresso machine'],[20684271.9,'Full scuba tank, about']]},
+{id:'force',n:'Force',c:['#7fdccf','#04271f','#174a63','#e6f6ff'],v:10,u:1,
+ us:[['ozf','ounce-force',.27801385095378],['lbf','pound-force',4.4482216152605],['kip','kips',4448.2216152605]],
+ me:[['N','newtons',1],['kN','kilonewtons',1000],['kgf','kilogram-force',9.80665]],
+ m:[[1,'Small apple at rest, about'],[9.80665,'One kilogram at rest'],[700,'Adult standing, about'],[15000,'Family car at rest, about']]},
+{id:'energy',n:'Energy',c:['#ffad3d','#2b1700','#8c2f0d','#fff0e4'],v:100,
+ us:[['BTU','British thermal units',1055.05585262],['ft·lbf','foot-pounds',1.3558179483314],['thm','therms',105505585.262]],
+ me:[['kJ','kilojoules',1000],['J','joules',1],['MJ','megajoules',1e6],['kWh','kilowatt-hours',3.6e6],['kcal','kilocalories',4184]],
+ m:[[4184,'One food calorie'],[13500,'AA battery, about'],[3.6e6,'One kilowatt-hour'],[8.368e6,'2,000-calorie day'],[1.27e8,'Gallon of gasoline, about']]},
+{id:'power',n:'Power',c:['#d3dae3','#101820','#2b3a4b','#f0f5fa'],v:150,
+ us:[['hp','horsepower',745.69987158227],['BTU/h','BTU per hour',.29307107017222],['ft·lbf/s','foot-pounds per second',1.3558179483314]],
+ me:[['kW','kilowatts',1000],['W','watts',1],['MW','megawatts',1e6],['PS','metric horsepower (cv)',735.49875]],
+ m:[[9,'LED bulb, about'],[200,'Steady cyclist, about'],[1000,'Microwave oven, about'],[3516.85,'One ton of cooling'],[112000,'Family car engine, about']]},
+{id:'fuel',n:'Fuel economy',c:['#f2c6a0','#2c1503','#5c2b1a','#fff1e8'],v:30,
+ us:[['mpg','miles per gallon',.42514370743027]],
+ me:[['L/100 km','liters per 100 km',100,'inv'],['km/L','kilometers per litre',1]],
+ m:[[2.75,'Loaded semi truck, about'],[8.5,'Pickup truck, about'],[13.6,'Family car, about'],[21,'Hybrid car, about']]}
+];
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion:reduce)');
+const dec=(1.5).toLocaleString().includes(',')?',':'.';
+const S={q:'temperature',round:'auto',by:{}};
+for(const q of Q)S.by[q.id]={us:q.us[q.u||0][0],me:q.me[0][0],side:'us',val:q.v};
+const load=d=>{if(!d)return;if([...$('round').options].some(o=>o.value===d.round))S.round=d.round;if(Q.some(q=>q.id===d.q))S.q=d.q;
+ for(const q of Q){const s=d.by?.[q.id];if(s&&q.us.some(u=>u[0]===s.us)&&q.me.some(u=>u[0]===s.me)&&(s.side==='us'||s.side==='me')&&Number.isFinite(s.val))S.by[q.id]={us:s.us,me:s.me,side:s.side,val:s.val}}};
+const keep=()=>{try{localStorage.setItem('conv1',JSON.stringify(S))}catch{}};
+
+// ---- conversion ----
+const cur=()=>Q.find(q=>q.id===S.q),st=()=>S.by[S.q];
+const U=(side,sym=st()[side])=>cur()[side].find(u=>u[0]===sym);
+const toBase=(u,v)=>u[0]==='°F'?(v-32)*5/9:u[0]==='°C'?v:u[0]==='K'?v-273.15:u[3]?u[2]/v:v*u[2];
+const fromBase=(u,b)=>u[0]==='°F'?b*9/5+32:u[0]==='°C'?b:u[0]==='K'?b+273.15:u[3]?u[2]/b:b/u[2];
+const base=()=>toBase(U(st().side),st().val);
+const clean=v=>+v.toPrecision(12);
+function group(s){let[i,f]=s.split('.');i=i.replace(/\B(?=(\d{3})+$)/g,'\u202f');return i+(f?dec+f:'')}
+function fmt(v,typed){
+ if(!Number.isFinite(v))return'';
+ v=clean(v);if(!v)return'0';
+ const a=Math.abs(v),neg=v<0?'−':'';
+ if(a>=1e13||a<1e-7)return neg+String(+a.toPrecision(6)).replace('.',dec);
+ let s;
+ if(typed)s=a.toFixed(12);
+ else if(S.round==='auto')s=cur().lin?a.toFixed(2):a.toFixed(Math.min(12,Math.max(0,5-Math.floor(Math.log10(a)))));
+ else s=a.toFixed(+S.round);
+ if(typed||S.round==='auto')s=s.includes('.')?s.replace(/0+$/,'').replace(/\.$/,''):s;
+ return(+s?neg:'')+group(s);
+}
+function num(t){
+ t=t.trim().replace(/[\s\u202f\u00a0_]/g,'').replace(/[−–]/g,'-');
+ const c=(t.match(/,/g)||[]).length,d=(t.match(/\./g)||[]).length;
+ if(c&&d)t=t.lastIndexOf(',')>t.lastIndexOf('.')?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');
+ else if(c>1)t=t.replace(/,/g,'');
+ else if(d>1)t=t.replace(/\./g,'');
+ else if(c)t=dec==='.'&&/^-?[1-9]\d{0,2},\d{3}$/.test(t)?t.replace(',',''):t.replace(',','.');
+ return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t)?+t:NaN;
+}
+function parse(t,side){
+ if(side==='us'){
+  const q=S.q,m=q==='length'?t.match(/^\s*([\d.,]+)\s*(?:'|’|ft)\s*(?:([\d.,]+)\s*(?:"|”|''|in)?)?\s*$/i):q==='weight'?t.match(/^\s*([\d.,]+)\s*lbs?\s*(?:([\d.,]+)\s*(?:oz)?)?\s*$/i):null;
+  if(m){const b=q==='length'?num(m[1])*.3048+(m[2]?num(m[2])*.0254:0):num(m[1])*.45359237+(m[2]?num(m[2])*.028349523125:0);return clean(fromBase(U('us'),b))}
+ }
+ return num(t);
+}
+// feet and inches: values are held in feet and split only for display
+const duo=()=>!!U('us')[4];
+function split(v,places){const t=+(v*12).toFixed(places);if(!(t<1e13))return[fmt(v),'0'];const f=Math.floor(t/12);return[group(String(f)),group(String(+(t-f*12).toFixed(places)))]}
+const places=()=>S.round==='auto'?2:+S.round;
+const label=(u,v,brief)=>u[4]?split(v,brief?1:places()).map((n,i)=>n+(i?' in':' ft')).join(' '):((brief?short(v):fmt(v))||'n/a')+' '+u[0];
+const least=u=>u[0]==='°F'?-459.67:u[0]==='°C'?-273.15:0;
+
+// ---- the double scale ----
+// Temperature runs evenly. Everything else is logarithmic, so two units of one quantity always sit a fixed distance apart.
+let P=0,anim=0;
+const posOf=b=>cur().lin?b:Math.log10(b);
+const px=()=>cur().lin?10:Math.min(1100,Math.max(560,$('tape').clientWidth*.95));
+const sup=n=>String(n).replace(/./g,c=>({'-':'⁻'})[c]||'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]);
+function tickName(v){if(cur().lin)return String(v).replace('-','−');const a=Math.log10(v);if(a>=6.99||a<-3.01){const e=Math.floor(a+1e-9);return Math.round(v/10**e)+'×10'+sup(e)}return group(String(+v.toPrecision(2)))}
+function ticks(u,w,y,dir){
+ if(u[4]){ // inches up to 1 foot, every inch up to 10 feet, then plain feet
+  const inch=U('us','in'),k=px(),x=v=>w/2+(posOf(v*.3048)-P)*k;let d='',t='';
+  for(let n=12;n<120;n++){const p=x(n/12);if(p<-40||p>w+40)continue;d+=`M${p.toFixed(1)} ${y}v${dir*(n%12?n%6?n%3?9:12:19:28)}`;
+   const m=n%12?n<36&&n%6===0?`${n/12|0}′ 6″`:'':n/12+'′';if(m)t+=`<text x="${p.toFixed(1)}" y="${y+46}">${m}</text>`}
+  return`<path d="${d}" stroke="currentColor" stroke-width="1.3" fill="none"/>${t}`+marks(inch,w,y,dir,0,11.99,'″')+marks(U('us','ft'),w,y,dir,9.999,1/0,'′');
+ }
+ return marks(u,w,y,dir,-1/0,1/0,'');
+}
+function marks(u,w,y,dir,lo,hi,mark){
+ const k=px(),half=w/2+40,e=[P-half/k,P+half/k].map(p=>fromBase(u,cur().lin?p:10**p)).sort((a,b)=>a-b);
+ let d='',t='';
+ const put=(v,l,name)=>{if(v<lo||v>hi)return;const x=(w/2+(posOf(toBase(u,v))-P)*k).toFixed(1);d+=`M${x} ${y}v${dir*l}`;if(name)t+=`<text x="${x}" y="${dir>0?y+46:y-35}">${name}${mark}</text>`};
+ if(cur().lin){for(let v=Math.max(Math.ceil(e[0]),Math.ceil(least(u)));v<=e[1];v++)put(v,v%10?v%5?11:18:28,v%10?'':tickName(v))}
+ else for(let n=Math.floor(Math.log10(e[0]));n<=Math.log10(e[1]);n++)for(let i=100;i<1000;i+=i<200?5:i<500?10:20){const v=i/100*10**n;if(v<e[0]||v>e[1])continue;put(v,i%100?i%50?i%10?7:11:19:28,i%100?i===150?tickName(v):'':tickName(v))}
+ return`<path d="${d}" stroke="currentColor" stroke-width="1.3" fill="none"/>${t}`;
+}
+function draw(){
+ const w=$('tape').clientWidth,h=164,k=px();if(!w)return;
+ let end=-1e9,l='';
+ for(const[b,n]of[...cur().m].sort((a,c)=>a[0]-c[0])){const x=w/2+(posOf(b)-P)*k,r=n.length*3.7+6;if(x+r<0||x-r>w||x-r<end)continue;end=x+r;l+=`<circle cx="${x}" cy="72" r="3" fill="var(--hair)"/><text class="lm" x="${x}" y="91">${n}</text>`}
+ $('scale').setAttribute('viewBox',`0 0 ${w} ${h}`);
+ $('scale').innerHTML=ticks(U('us'),w,0,1)+l+ticks(U('me'),w,h,-1);
+}
+function glide(to,now){
+ cancelAnimationFrame(anim);
+ if(!Number.isFinite(to))return draw();
+ if(now||still.matches||Math.abs(to-P)<1e-9){P=to;return draw()}
+ const from=P,t0=performance.now();
+ const step=t=>{const f=Math.min(1,Math.max(0,(t-t0)/420));P=to+(from-to)*(1-f)**4;draw();if(f<1)anim=requestAnimationFrame(step)};
+ anim=requestAnimationFrame(step);
+}
+
+// ---- painting ----
+function fit(i){const w=i.clientWidth,max=Math.min(176,i.clientHeight*.98);i.style.fontSize=Math.max(16,Math.min(max,w/(Math.max(3,i.value.length)*.6)))+'px'}
+function fitDuo(){
+ const d=$('duo');if(d.hidden)return;
+ const n=['val-ft','val-in'].map(i=>Math.max(1,$(i).value.length)*.62);
+ d.style.fontSize=Math.max(16,Math.min(176,d.clientHeight*.98,d.clientWidth/(n[0]+n[1]+1.15)))+'px';
+ $('val-ft').style.width=n[0]+'em';$('val-in').style.width=n[1]+'em';
+}
+const refit=()=>{fit($('val-us'));fit($('val-me'));fitDuo()};
+function lists(){
+ const s=st(),b=base(),ok=Number.isFinite(b);
+ for(const side of['us','me']){
+  let r=cur()[side].map((u,i)=>`<button class="row" type="button" data-side="${side}" data-i="${i}" aria-pressed="${u[0]===s[side]}"><span>${u[1]}</span><b>${ok?label(u,fromBase(u,b)):'n/a'}</b></button>`).join('');
+  if(side==='us'&&ok&&b>0&&S.q==='weight'&&b<4e6){
+   const t=Math.round(b/.028349523125*100)/100,x=Math.floor(t/16);
+   r+=`<div class="row"><span>pounds and ounces</span><b>${group(String(x))} lb ${group(String(+(t-x*16).toFixed(2)))} oz</b></div>`;
+  }
+  $('list-'+side).innerHTML=r;
+ }
+ $('marks').innerHTML=cur().m.map(([v,n],i)=>`<button class="row" type="button" data-mark="${i}"><span>${n}</span><b>${label(U('us'),fromBase(U('us'),v),1)} = ${label(U('me'),fromBase(U('me'),v),1)}</b></button>`).join('');
+}
+const short=v=>{const a=Math.abs(v);if(a>=1e13||a&&a<1e-7)return fmt(v);const r=cur().lin?+v.toFixed(1):+v.toPrecision(4),x=S.round;S.round='auto';const o=fmt(r);S.round=x;return o};
+const factor=v=>fmt9(v);
+function fmt9(v){const s=+v.toPrecision(9);return s>=1e13||s<1e-6?String(s).replace('.',dec):group(s.toFixed(14).replace(/0+$/,'').replace(/\.$/,''))}
+function how(){
+ const a=U('us'),b=U('me');let f,g,x='';
+ if(cur().lin){const K=b[0]==='K';f=`Subtract 32, multiply by 5, divide by 9${K?`, then add 273${dec}15`:''}`;g=`${K?`Subtract 273${dec}15, multiply`:'Multiply'} by 9, divide by 5, then add 32`;x='This formula is exact.'}
+ else if(a[4]){f=`Multiply the feet by 12, add the inches, then multiply by ${factor(.0254/b[2])}`;g=`Multiply by ${factor(b[2]/.0254)} to get inches, then divide by 12: whole feet, with the remainder in inches`;x='One inch is exactly 25.4 millimeters.'.replace('.',dec)}
+ else if(b[3]){const c=factor(b[2]/a[2]);f=`Divide ${c} by the miles per gallon`;g=`Divide ${c} by the liters per 100 km`;x='More miles per gallon means fewer liters per 100 km, so the lower scale runs backwards.'}
+ else{f=`Multiply by ${factor(a[2]/b[2])}`;g=`Multiply by ${factor(b[2]/a[2])}`;x='Factors are shown to nine significant digits. Results use the full definitions.'+(S.q==='volume'?' These are US liquid measures, which differ from British units.':'')}
+ $('how').innerHTML=`<p>From ${a[1]} to ${b[1]}<strong>${f}</strong></p><p>From ${b[1]} to ${a[1]}<strong>${g}</strong></p>`;$('exact').textContent=x;
+}
+const tip=()=>S.q==='length'?duo()?'Type the feet and the inches, type the metric number, or drag the scale.':'Type in either number, or drag the scale. For a person’s height, choose feet and inches.':S.q==='weight'?'Type in either number (8 lb 3 oz works too), or drag the scale.':'Type in either number, or drag the scale.';
+function say(t,bad){$('note').textContent=t||tip();$('note').classList.toggle('bad',!!bad)}
+function values(typing,now){
+ const s=st(),b=base();
+ for(const side of['us','me']){const i=$('val-'+side);if(typing!==side)i.value=side===s.side?fmt(s.val,1):fmt(fromBase(U(side),b));fit(i)}
+ if(duo()&&typing!=='us')[$('val-ft').value,$('val-in').value]=split(fromBase(U('us'),b),s.side==='us'?6:places());
+ fitDuo();
+ const T=$('tape'),p=posOf(b);
+ T.setAttribute('aria-valuenow',Number.isFinite(p)?+p.toFixed(3):0);T.setAttribute('aria-valuemin',cur().lin?-273.15:-15);T.setAttribute('aria-valuemax',cur().lin?10000:15);
+ T.setAttribute('aria-valuetext',`${label(U('us'),fromBase(U('us'),b))} is ${label(U('me'),fromBase(U('me'),b))}`);
+ say();glide(p,now);lists();keep();
+}
+const boxes=()=>{$('duo').hidden=!duo();$('val-us').parentElement.hidden=duo();refit()};
+function all(now){
+ const q=cur(),s=st(),r=document.documentElement.style;
+ ['--a','--ai','--b','--bi'].forEach((k,i)=>r.setProperty(k,q.c[i]));
+ for(const side of['us','me'])$('unit-'+side).innerHTML=q[side].map(u=>`<option value="${u[0]}"${u[0]===s[side]?' selected':''}>${u[1]} (${u[0]})</option>`).join('');
+ $('sign').hidden=!q.lin;boxes();$('round').value=S.round;
+ for(const a of $('nav').children){const on=a.hash==='#'+q.id;if(on){a.setAttribute('aria-current','page');const n=$('nav');n.scrollLeft=a.offsetLeft-n.offsetLeft-(n.clientWidth-a.offsetWidth)/2}else a.removeAttribute('aria-current')}
+ how();values(null,now);
+}
+
+// ---- input ----
+function set(side,val,typing,now){const u=U(side);val=Math.max(least(u),val);if(u[3]&&!val)return;st().side=side;st().val=clean(val);values(typing,now)}
+function typed(side,v,text){
+ const u=U(side),stop=(m,bad)=>{$('val-'+(side==='us'?'me':'us')).value='';if(side==='me')$('val-ft').value=$('val-in').value='';say(m,bad)};
+ if(!text.trim()||/^[-−+.,]$/.test(text.trim()))return stop('Type a number to convert.');
+ if(!Number.isFinite(v))return stop('Use digits only, such as 72'+dec+'5.',1);
+ if(v<least(u))return stop(cur().lin?`Nothing gets colder than ${fmt(least(u),1)} ${u[0]}.`:`${cur().n} can’t be below zero.`,1);
+ if(S.q==='fuel'&&!v)return stop('Enter a number above zero.',1);
+ if(v>1e100)return stop('That number is too large to convert.',1);
+ set(side,v,side);
+}
+// the feet and inches boxes; an empty box counts as zero
+function readDuo(){
+ const f=$('val-ft').value,n=$('val-in').value;
+ if(/['’f]/i.test(f))return parse(f,'us');
+ const a=f.trim()?num(f):0,b=n.trim()?num(n):0;return a<0||b<0?-1:a+b/12;
+}
+for(const id of['val-ft','val-in']){
+ const i=$(id);
+ i.addEventListener('input',()=>{fitDuo();typed('us',readDuo(),$('val-ft').value+$('val-in').value)});
+ i.addEventListener('focus',()=>i.select());
+ i.addEventListener('blur',()=>values());
+ i.addEventListener('keydown',e=>{
+  if(e.key==='Enter')i.blur();
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+  const v=readDuo();if(!Number.isFinite(v))return;e.preventDefault();
+  set('us',v+(e.key==='ArrowUp'?1:-1)*(id==='val-ft'?1:1/12));
+ });
+}
+for(const side of['us','me']){
+ const i=$('val-'+side);
+ i.addEventListener('input',()=>{fit(i);typed(side,parse(i.value,side),i.value)});
+ i.addEventListener('focus',()=>i.select());
+ i.addEventListener('blur',()=>values());
+ i.addEventListener('keydown',e=>{
+  if(e.key==='Enter')i.blur();
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+  const v=parse(i.value,side);if(!Number.isFinite(v))return;e.preventDefault();
+  set(side,v+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?10:1));
+ });
+ $('unit-'+side).addEventListener('change',e=>{
+  const s=st(),b=base(),was=U(side);s[side]=e.target.value;
+  // most unit changes keep the number you typed; moving to or from feet and inches keeps the length
+  if(s.side===side&&(was[4]||U(side)[4]))s.val=clean(fromBase(U(side),b));
+  s.val=clean(Math.max(least(U(s.side)),s.val));boxes();how();values();
+ });
+ $('copy-'+side).addEventListener('click',async e=>{
+  const b=e.currentTarget;let t='Copied',two=side==='us'&&duo(),f=two?$('val-ft'):i;
+  try{await navigator.clipboard.writeText((two?`${f.value} ft ${$('val-in').value} in`:i.value+' '+U(side)[0]).replace(/\u202f/g,'').replace('−','-'))}catch{f.focus();f.select();t='Selected'}
+  b.textContent=t;setTimeout(()=>b.textContent='Copy',1400);
+ });
+}
+$('sign').addEventListener('click',()=>set(st().side,-st().val));
+$('round').addEventListener('change',e=>{S.round=e.target.value;values()});
+document.querySelector('.more').addEventListener('click',e=>{
+ const r=e.target.closest('button.row');if(!r)return;
+ if(r.dataset.mark){const s=st().side;return set(s,+fromBase(U(s),cur().m[r.dataset.mark][0]).toPrecision(6))}
+ const{side,i}=r.dataset,u=cur()[side][i],s=st(),b=base();s[side]=u[0];
+ if(s.side===side)s.val=clean(fromBase(u,b));
+ $('unit-'+side).value=u[0];boxes();how();values();document.querySelector(`.row[data-side=${side}][data-i="${i}"]`).focus({preventScroll:true});
+});
+
+// drag, throw, and arrow keys on the scale
+const T=$('tape');let drag=null,fly=0;
+function moveTo(p){const s=st().side,u=U(s);p=cur().lin?Math.min(1e4,Math.max(-273.15,p)):Math.min(15,Math.max(-12,p));const v=fromBase(u,cur().lin?p:10**p);set(s,cur().lin?Math.round(v):u[4]?v<1?+(v*12).toPrecision(3)/12:v<10?Math.round(v*24)/24:+v.toPrecision(3):+v.toPrecision(3),null,1);return p}
+T.addEventListener('pointerdown',e=>{if(e.button)return;cancelAnimationFrame(fly);cancelAnimationFrame(anim);T.setPointerCapture(e.pointerId);drag={x:e.clientX,p:P,l:e.clientX,t:e.timeStamp,v:0}});
+T.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)<3&&!drag.on)return;drag.on=1;const dt=Math.max(1,e.timeStamp-drag.t);drag.v=.7*drag.v+.3*(e.clientX-drag.l)/dt;drag.l=e.clientX;drag.t=e.timeStamp;moveTo(drag.p-(e.clientX-drag.x)/px())});
+T.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d?.on)return;let v=e.timeStamp-d.t>60?0:d.v,p=d.p-(e.clientX-d.x)/px(),t0=performance.now();if(still.matches||Math.abs(v)<.15)return;
+ const step=t=>{const dt=Math.min(40,Math.max(0,t-t0));t0=t;v*=.996**dt;p=moveTo(p-v*dt/px());if(Math.abs(v)>.02)fly=requestAnimationFrame(step)};fly=requestAnimationFrame(step)});
+T.addEventListener('pointercancel',()=>drag=null);
+T.addEventListener('keydown',e=>{
+ const n={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10}[e.key];if(!n)return;e.preventDefault();
+ const s=st(),v=s.val;if(U(s.side)[4]&&v>=1&&v<100)return set('us',(Math.round(v*12)+n)/12);
+ const q=cur().lin?1:10**(Math.floor(Math.log10(v||1)+1e-9)-1);set(s.side,cur().lin?Math.round(v)+n:v+n*q>0?+(v+n*q).toPrecision(3):v);
+});
+
+$('nav').innerHTML=Q.map(q=>`<a href="#${q.id}">${q.n}</a>`).join('');
+const go=()=>{const h=location.hash.slice(1);cancelAnimationFrame(fly);if(Q.some(q=>q.id===h)&&h!==S.q){S.q=h;all(1)}};
+addEventListener('hashchange',go);
+$('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(a){cancelAnimationFrame(fly);S.q=a.hash.slice(1);all(1)}});
+const ro=new ResizeObserver(()=>{draw();refit()});
+function start(d){try{load(JSON.parse(localStorage.getItem('conv1')))}catch{}if(d?.by)load(d);const h=location.hash.slice(1);if(Q.some(q=>q.id===h))S.q=h;all(1);ro.observe(T);document.fonts?.ready.then(refit)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>JSON.parse(JSON.stringify(S)));
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script>
+</body>
+</html>
